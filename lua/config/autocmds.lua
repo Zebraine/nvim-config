@@ -73,6 +73,100 @@ do
   })
 end
 
+-- Proportionally scale all split windows when the outer Neovim/Neovide window resizes
+do
+  local last_cols = vim.o.columns
+  local last_lines = vim.o.lines
+  local ratios = {}
+  local applying_resize = false
+
+  local function avail_lines()
+    local status_lines = vim.o.laststatus > 0 and 1 or 0
+    local tab_lines = (vim.o.showtabline == 2 or (vim.o.showtabline == 1 and #vim.api.nvim_list_tabpages() > 1)) and 1 or 0
+    return math.max(1, vim.o.lines - vim.o.cmdheight - status_lines - tab_lines)
+  end
+
+  local function normal_wins(tab)
+    local wins = {}
+    for _, win in ipairs(vim.api.nvim_tabpage_list_wins(tab)) do
+      if vim.api.nvim_win_get_config(win).relative == '' then table.insert(wins, win) end
+    end
+    return wins
+  end
+
+  local function snapshot_ratios()
+    if applying_resize or vim.o.columns ~= last_cols or vim.o.lines ~= last_lines then return end
+
+    local cols = math.max(1, vim.o.columns)
+    local lines = avail_lines()
+    local valid = {}
+
+    for _, tab in ipairs(vim.api.nvim_list_tabpages()) do
+      for _, win in ipairs(normal_wins(tab)) do
+        valid[win] = true
+        local w = vim.api.nvim_win_get_width(win)
+        local h = vim.api.nvim_win_get_height(win)
+        ratios[win] = {
+          w = w / cols,
+          h = h / lines,
+          split_v = w < cols,
+          split_h = h < lines,
+        }
+      end
+    end
+
+    for win in pairs(ratios) do
+      if not valid[win] then ratios[win] = nil end
+    end
+  end
+
+  local function apply_proportional_resize()
+    local new_cols = math.max(1, vim.o.columns)
+    local new_lines = avail_lines()
+    if new_cols == last_cols and new_lines == last_lines then return end
+
+    applying_resize = true
+    pcall(function()
+      for _, tab in ipairs(vim.api.nvim_list_tabpages()) do
+        local wins = normal_wins(tab)
+        if #wins > 1 then
+          -- Apply widths left-to-right, skipping the rightmost window(s) which absorb the remainder
+          table.sort(wins, function(a, b) return vim.api.nvim_win_get_position(a)[2] < vim.api.nvim_win_get_position(b)[2] end)
+          for _, win in ipairs(wins) do
+            local r = ratios[win]
+            if r and r.split_v then vim.api.nvim_win_set_width(win, math.max(1, math.floor(r.w * new_cols + 0.5))) end
+          end
+
+          -- Apply heights top-to-bottom for horizontally split windows
+          table.sort(wins, function(a, b) return vim.api.nvim_win_get_position(a)[1] < vim.api.nvim_win_get_position(b)[1] end)
+          for _, win in ipairs(wins) do
+            local r = ratios[win]
+            if r and r.split_h then vim.api.nvim_win_set_height(win, math.max(1, math.floor(r.h * new_lines + 0.5))) end
+          end
+        end
+      end
+    end)
+
+    last_cols = vim.o.columns
+    last_lines = vim.o.lines
+    vim.schedule(function() applying_resize = false end)
+  end
+
+  local resize_group = vim.api.nvim_create_augroup('config-proportional-resize', { clear = true })
+
+  vim.api.nvim_create_autocmd({ 'VimEnter', 'WinNew', 'WinClosed', 'WinResized', 'TabEnter' }, {
+    desc = 'Snapshot split window proportions',
+    group = resize_group,
+    callback = function() vim.schedule(snapshot_ratios) end,
+  })
+
+  vim.api.nvim_create_autocmd('VimResized', {
+    desc = 'Scale split windows proportionally on outer window resize',
+    group = resize_group,
+    callback = apply_proportional_resize,
+  })
+end
+
 -- Run build steps after vim.pack installs or updates plugins that need compilation
 local function run_build(name, cmd, cwd)
   local result = vim.system(cmd, { cwd = cwd }):wait()
