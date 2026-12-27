@@ -2,6 +2,18 @@
 
 if vim.fn.executable 'zoxide' == 0 then return end
 
+local function has_files(dir, depth)
+  depth = depth or 0
+  if depth > 4 then return false end
+  for name, kind in vim.fs.dir(dir) do
+    if name ~= '.git' then
+      if kind == 'file' or kind == 'link' then return true end
+      if kind == 'directory' and has_files(vim.fs.joinpath(dir, name), depth + 1) then return true end
+    end
+  end
+  return false
+end
+
 local function cd_to(dir, open_files)
   if not dir or dir == '' then return end
   if vim.fn.isdirectory(dir) ~= 1 then
@@ -10,12 +22,19 @@ local function cd_to(dir, open_files)
   end
 
   vim.cmd.cd(vim.fn.fnameescape(dir))
-  vim.notify('cd -> ' .. dir, vim.log.levels.INFO)
 
   if open_files then
-    local ok, builtin = pcall(require, 'telescope.builtin')
-    if ok then builtin.find_files { cwd = dir } end
+    if has_files(dir) then
+      vim.notify('cd -> ' .. dir, vim.log.levels.INFO)
+      local ok, builtin = pcall(require, 'telescope.builtin')
+      if ok then builtin.find_files { cwd = dir } end
+    else
+      vim.notify('cd -> ' .. dir .. ' (目录暂无文件)', vim.log.levels.INFO)
+    end
+    return
   end
+
+  vim.notify('cd -> ' .. dir, vim.log.levels.INFO)
 end
 
 local function pick_zoxide()
