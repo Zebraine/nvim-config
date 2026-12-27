@@ -11,6 +11,7 @@ require('conform').setup {
     local enabled_filetypes = {
       c = true,
       cpp = true,
+      jai = true,
       lua = true,
       rust = true,
     }
@@ -20,9 +21,17 @@ require('conform').setup {
   default_format_opts = {
     lsp_format = 'fallback',
   },
+  formatters = {
+    jaifmt = {
+      command = 'jaifmt',
+      args = { '--stdin' },
+      stdin = true,
+    },
+  },
   formatters_by_ft = {
     c = { 'clang-format' },
     cpp = { 'clang-format' },
+    jai = { 'jaifmt' },
     lua = { 'stylua' },
     rust = { 'rustfmt', lsp_format = 'fallback' },
   },
