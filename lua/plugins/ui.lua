@@ -55,6 +55,23 @@ require('mini.ai').setup {
 
 require('mini.surround').setup()
 
+local pairs = require 'mini.pairs'
+pairs.setup()
+
+-- Prevent single-quote auto-pairing on Rust lifetimes like &'a or <'a>
+vim.api.nvim_create_autocmd('FileType', {
+  pattern = 'rust',
+  group = vim.api.nvim_create_augroup('config-rust-pairs', { clear = true }),
+  callback = function(ev)
+    pairs.map_buf(ev.buf, 'i', "'", {
+      action = 'closeopen',
+      pair = "''",
+      neigh_pattern = '[^%a\\&<].',
+      register = { cr = false },
+    })
+  end,
+})
+
 local statusline = require 'mini.statusline'
 statusline.setup { use_icons = vim.g.have_nerd_font }
 ---@diagnostic disable-next-line: duplicate-set-field
