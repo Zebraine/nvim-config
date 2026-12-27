@@ -24,7 +24,7 @@ local function sync_cwd_to_buf(buf)
   if vim.fn.isdirectory(dir) ~= 1 then return end
 
   local target = vim.fs.root(buf, { '.git', 'Cargo.toml', 'jacket.toml', 'compile_commands.json', 'Makefile' }) or dir
-  if vim.fn.getcwd() ~= target then vim.cmd.cd(vim.fn.fnameescape(target)) end
+  if vim.fn.getcwd() ~= target then vim.cmd('silent cd ' .. vim.fn.fnameescape(target)) end
 end
 
 local function jump_and_sync_dir(key)
