@@ -15,9 +15,11 @@ vim.api.nvim_create_autocmd('FileType', {
 })
 
 -- Auto-save modified file buffers after 1000ms of inactivity
+-- Also flushes LSP diagnostics upon idle auto-save even while remaining in insert mode
 do
   local autosave_delay_ms = 1000
   local timers = {}
+  local saved_in_insert = {}
 
   local function cancel_timer(buf)
     local timer = timers[buf]
@@ -25,6 +27,15 @@ do
       timer:stop()
       if not timer:is_closing() then timer:close() end
       timers[buf] = nil
+    end
+  end
+
+  local function show_diagnostics_in_insert(buf, ns)
+    if not vim.api.nvim_buf_is_valid(buf) then return end
+    if ns then
+      vim.diagnostic.show(ns, buf, nil, { update_in_insert = true })
+    else
+      vim.diagnostic.show(nil, buf, nil, { update_in_insert = true })
     end
   end
 
@@ -54,6 +65,10 @@ do
         local mode = vim.api.nvim_get_mode().mode:sub(1, 1)
         if mode ~= 'n' and mode ~= 'i' then return end
         vim.api.nvim_buf_call(buf, function() vim.cmd 'silent! update' end)
+        if mode == 'i' then
+          saved_in_insert[buf] = true
+          show_diagnostics_in_insert(buf)
+        end
       end)
     )
   end
@@ -63,13 +78,32 @@ do
   vim.api.nvim_create_autocmd({ 'TextChanged', 'TextChangedI', 'InsertLeave' }, {
     desc = 'Auto-save buffer after 1000ms pause',
     group = autosave_group,
-    callback = function(ev) schedule_autosave(ev.buf) end,
+    callback = function(ev)
+      if ev.event == 'TextChangedI' or ev.event == 'InsertLeave' then saved_in_insert[ev.buf] = nil end
+      schedule_autosave(ev.buf)
+    end,
+  })
+
+  vim.api.nvim_create_autocmd('DiagnosticChanged', {
+    desc = 'Show diagnostics arriving after idle auto-save in insert mode',
+    group = autosave_group,
+    callback = function(ev)
+      if not saved_in_insert[ev.buf] then return end
+      if vim.api.nvim_get_mode().mode:sub(1, 1) ~= 'i' then
+        saved_in_insert[ev.buf] = nil
+        return
+      end
+      show_diagnostics_in_insert(ev.buf, ev.data and ev.data.namespace)
+    end,
   })
 
   vim.api.nvim_create_autocmd({ 'BufWritePre', 'BufUnload', 'BufWipeout' }, {
     desc = 'Cancel pending auto-save timer',
     group = autosave_group,
-    callback = function(ev) cancel_timer(ev.buf) end,
+    callback = function(ev)
+      cancel_timer(ev.buf)
+      if ev.event ~= 'BufWritePre' then saved_in_insert[ev.buf] = nil end
+    end,
   })
 end
 
