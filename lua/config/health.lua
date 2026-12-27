@@ -30,7 +30,7 @@ return {
     vim.health.start 'config: core'
     check_version()
 
-    check_executables('config: general CLI tools', { 'git', 'make', 'unzip', 'rg', 'fd', 'tree-sitter' })
+    check_executables('config: general CLI tools', { 'git', 'make', 'unzip', 'rg', 'fd', 'zoxide', 'tree-sitter' })
     check_executables('config: C toolchain', { 'clangd', 'clang-format', 'gcc' })
     check_executables('config: Lua toolchain', { 'lua-language-server', 'stylua' })
     check_executables('config: Rust toolchain', { 'rust-analyzer', 'rustfmt', 'cargo', 'rustc' })
