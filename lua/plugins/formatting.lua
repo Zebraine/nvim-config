@@ -5,6 +5,9 @@ vim.pack.add { 'https://github.com/stevearc/conform.nvim' }
 require('conform').setup {
   notify_on_error = false,
   format_on_save = function(bufnr)
+    -- Avoid cursor jumps or broken syntax formatting while auto-saving in insert mode
+    if vim.api.nvim_get_mode().mode:sub(1, 1) == 'i' then return nil end
+
     local enabled_filetypes = {
       c = true,
       cpp = true,

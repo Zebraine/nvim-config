@@ -14,6 +14,65 @@ vim.api.nvim_create_autocmd('FileType', {
   callback = function() vim.opt_local.formatoptions:remove 'o' end,
 })
 
+-- Auto-save modified file buffers after 1000ms of inactivity
+do
+  local autosave_delay_ms = 1000
+  local timers = {}
+
+  local function cancel_timer(buf)
+    local timer = timers[buf]
+    if timer then
+      timer:stop()
+      if not timer:is_closing() then timer:close() end
+      timers[buf] = nil
+    end
+  end
+
+  local function can_autosave(buf)
+    if not vim.api.nvim_buf_is_valid(buf) then return false end
+    if not vim.bo[buf].modified then return false end
+    if vim.bo[buf].buftype ~= '' or not vim.bo[buf].modifiable or vim.bo[buf].readonly then return false end
+    local name = vim.api.nvim_buf_get_name(buf)
+    if name == '' then return false end
+    return vim.fn.isdirectory(vim.fn.fnamemodify(name, ':h')) == 1
+  end
+
+  local function schedule_autosave(buf)
+    cancel_timer(buf)
+    if not can_autosave(buf) then return end
+
+    local timer = vim.uv.new_timer()
+    if not timer then return end
+    timers[buf] = timer
+
+    timer:start(
+      autosave_delay_ms,
+      0,
+      vim.schedule_wrap(function()
+        cancel_timer(buf)
+        if not can_autosave(buf) then return end
+        local mode = vim.api.nvim_get_mode().mode:sub(1, 1)
+        if mode ~= 'n' and mode ~= 'i' then return end
+        vim.api.nvim_buf_call(buf, function() vim.cmd 'silent! update' end)
+      end)
+    )
+  end
+
+  local autosave_group = vim.api.nvim_create_augroup('config-autosave', { clear = true })
+
+  vim.api.nvim_create_autocmd({ 'TextChanged', 'TextChangedI', 'InsertLeave' }, {
+    desc = 'Auto-save buffer after 1000ms pause',
+    group = autosave_group,
+    callback = function(ev) schedule_autosave(ev.buf) end,
+  })
+
+  vim.api.nvim_create_autocmd({ 'BufWritePre', 'BufUnload', 'BufWipeout' }, {
+    desc = 'Cancel pending auto-save timer',
+    group = autosave_group,
+    callback = function(ev) cancel_timer(ev.buf) end,
+  })
+end
+
 -- Run build steps after vim.pack installs or updates plugins that need compilation
 local function run_build(name, cmd, cwd)
   local result = vim.system(cmd, { cwd = cwd }):wait()
