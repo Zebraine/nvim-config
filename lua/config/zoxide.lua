@@ -2,6 +2,8 @@
 
 if vim.fn.executable 'zoxide' == 0 then return end
 
+local project = require 'config.project'
+
 local function has_files(dir, depth)
   depth = depth or 0
   if depth > 4 then return false end
@@ -21,20 +23,21 @@ local function cd_to(dir, open_files)
     return
   end
 
-  vim.cmd.cd(vim.fn.fnameescape(dir))
+  local target = project.resolve_root(dir) or dir
+  vim.cmd('silent cd ' .. vim.fn.fnameescape(target))
 
   if open_files then
-    if has_files(dir) then
-      vim.notify('cd -> ' .. dir, vim.log.levels.INFO)
+    if has_files(target) then
+      vim.notify('cd -> ' .. target, vim.log.levels.INFO)
       local ok, builtin = pcall(require, 'telescope.builtin')
-      if ok then builtin.find_files { cwd = dir } end
+      if ok then builtin.find_files { cwd = target } end
     else
-      vim.notify('cd -> ' .. dir .. ' (目录暂无文件)', vim.log.levels.INFO)
+      vim.notify('cd -> ' .. target .. ' (目录暂无文件)', vim.log.levels.INFO)
     end
     return
   end
 
-  vim.notify('cd -> ' .. dir, vim.log.levels.INFO)
+  vim.notify('cd -> ' .. target, vim.log.levels.INFO)
 end
 
 local function pick_zoxide()

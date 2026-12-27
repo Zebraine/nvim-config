@@ -22,19 +22,9 @@ pcall(require('telescope').load_extension, 'fzf')
 pcall(require('telescope').load_extension, 'ui-select')
 
 local builtin = require 'telescope.builtin'
-
-local function current_buf_dir()
-  local bufname = vim.api.nvim_buf_get_name(0)
-  if bufname ~= '' and vim.bo.buftype == '' then
-    local dir = vim.fn.fnamemodify(bufname, ':p:h')
-    if vim.fn.isdirectory(dir) == 1 then return dir end
-  end
-  return vim.fn.getcwd()
-end
-
 vim.keymap.set('n', '<leader>sh', builtin.help_tags, { desc = '[S]earch [H]elp' })
 vim.keymap.set('n', '<leader>sk', builtin.keymaps, { desc = '[S]earch [K]eymaps' })
-vim.keymap.set('n', '<leader>sf', function() builtin.find_files { cwd = current_buf_dir() } end, { desc = '[S]earch [F]iles (current dir)' })
+vim.keymap.set('n', '<leader>sf', function() builtin.find_files { cwd = vim.fn.getcwd() } end, { desc = '[S]earch [F]iles (current project/dir)' })
 vim.keymap.set('n', '<leader>ss', builtin.builtin, { desc = '[S]earch [S]elect Telescope' })
 vim.keymap.set({ 'n', 'v' }, '<leader>sw', builtin.grep_string, { desc = '[S]earch current [W]ord' })
 vim.keymap.set('n', '<leader>sg', builtin.live_grep, { desc = '[S]earch by [G]rep' })
