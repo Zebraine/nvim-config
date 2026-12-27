@@ -19,10 +19,12 @@ vim.o.winblend = 15
 vim.o.pumblend = 15
 
 -- Padding & UX polish
-vim.g.neovide_padding_top = 8
-vim.g.neovide_padding_bottom = 8
-vim.g.neovide_padding_right = 8
-vim.g.neovide_padding_left = 8
+-- Keep padding at 0 and fill fractional bottom grid remainder so no blank gap appears below statusline/cmdline
+vim.g.neovide_padding_top = 0
+vim.g.neovide_padding_bottom = 0
+vim.g.neovide_padding_right = 0
+vim.g.neovide_padding_left = 0
+vim.g.neovide_fill_bottom_background = true
 vim.g.neovide_hide_mouse_when_typing = true
 vim.g.neovide_remember_window_size = true
 vim.g.neovide_scroll_animation_length = 0.2
